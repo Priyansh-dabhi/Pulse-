@@ -46,6 +46,27 @@ export interface WalletResult {
   balance: number;
 }
 
+export type CallStatus = 'active' | 'ended';
+
+export type CallEndReason = 'user_hangup' | 'zero_balance';
+
+export interface CallResult {
+  callId: string;
+  listener: Listener;
+  status: CallStatus;
+  startedAt: string;
+  elapsedSeconds: number;
+  billedMinutes: number;
+  totalCharged: number;
+  balanceRemaining: number;
+  endReason?: CallEndReason;
+}
+
+export interface CallRecord extends CallResult {
+  callerPhone: string;
+  startedAtMs: number;
+}
+
 export interface AuthenticatedRequest extends Request {
   user?: User;
 }

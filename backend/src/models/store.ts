@@ -1,4 +1,4 @@
-import { Listener, OtpRecord, User } from '../types';
+import { CallRecord, Listener, OtpRecord, User } from '../types';
 
 export const SEEDED_CALLER_PHONE = '+910000000001';
 
@@ -18,6 +18,7 @@ export const store = {
   listeners: new Map<string, Listener>(),
   otps: new Map<string, OtpRecord>(),
   sessions: new Map<string, string>(), // token -> phone
+  calls: new Map<string, CallRecord>(),
 };
 
 export const resetStore = (): void => {
@@ -25,6 +26,7 @@ export const resetStore = (): void => {
   store.listeners.clear();
   store.otps.clear();
   store.sessions.clear();
+  store.calls.clear();
 
   store.users.set(SEEDED_CALLER_PHONE, {
     phone: SEEDED_CALLER_PHONE,

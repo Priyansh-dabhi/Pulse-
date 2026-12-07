@@ -5,6 +5,7 @@ import { errorHandler } from './middlewares/errorHandler';
 import { notFoundHandler } from './middlewares/notFound';
 import apiRoutes from './routes';
 import authRoutes from './routes/auth.routes';
+import callRoutes from './routes/call.routes';
 import listenerRoutes from './routes/listener.routes';
 import walletRoutes from './routes/wallet.routes';
 
@@ -24,6 +25,7 @@ app.get('/', (_req: Request, res: Response) => {
 app.use('/auth', authRoutes);
 app.use('/wallet', walletRoutes);
 app.use('/listeners', listenerRoutes);
+app.use('/calls', callRoutes);
 app.use('/api', apiRoutes);
 
 app.use(notFoundHandler);
