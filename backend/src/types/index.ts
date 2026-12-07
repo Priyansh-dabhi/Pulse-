@@ -6,13 +6,6 @@ export interface ApiResponse<T = unknown> {
   data?: T;
 }
 
-export interface HealthStatus {
-  status: 'ok';
-  uptime: number;
-  timestamp: string;
-  environment: string;
-}
-
 export interface User {
   phone: string;
   balance: number;

@@ -3,7 +3,6 @@ import express, { Application, Request, Response } from 'express';
 import { env } from './config/env';
 import { errorHandler } from './middlewares/errorHandler';
 import { notFoundHandler } from './middlewares/notFound';
-import apiRoutes from './routes';
 import authRoutes from './routes/auth.routes';
 import callRoutes from './routes/call.routes';
 import listenerRoutes from './routes/listener.routes';
@@ -26,7 +25,6 @@ app.use('/auth', authRoutes);
 app.use('/wallet', walletRoutes);
 app.use('/listeners', listenerRoutes);
 app.use('/calls', callRoutes);
-app.use('/api', apiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
