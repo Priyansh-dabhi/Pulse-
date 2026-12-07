@@ -119,28 +119,40 @@ export const pulseApi = {
     return result;
   },
 
-  // Temporary mock endpoints below (to be replaced with real backend calls next)
+  // Real backend endpoints: Wallet & Listeners
   async getWallet(token: string): Promise<WalletResponse> {
-    await delay(100);
-    const user = requireUser(token);
-    return { balance: user.balance };
+    const result = await apiRequest<WalletResponse>('/wallet', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const phone = sessions.get(token);
+    if (phone && users.has(phone)) {
+      users.get(phone)!.balance = result.balance;
+    }
+    return result;
   },
 
   async topUpWallet(token: string, amount: number): Promise<WalletResponse> {
-    await delay();
-    const user = requireUser(token);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new Error('Top-up amount must be greater than zero.');
+    const result = await apiRequest<WalletResponse>('/wallet/topups', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ amount }),
+    });
+    const phone = sessions.get(token);
+    if (phone && users.has(phone)) {
+      users.get(phone)!.balance = result.balance;
     }
-    user.balance += Math.floor(amount);
-    return { balance: user.balance };
+    return result;
   },
 
   async getListeners(token: string): Promise<Listener[]> {
-    await delay(100);
-    requireUser(token);
-    return [SEEDED_LISTENER];
+    return apiRequest<Listener[]>('/listeners', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    });
   },
+
+  // Temporary mock endpoints below (Calls will be connected next)
 
   async startCall(token: string, listenerId: string): Promise<CallState> {
     await delay();
