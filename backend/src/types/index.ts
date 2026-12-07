@@ -42,6 +42,10 @@ export interface OtpVerifyResult {
   balance: number;
 }
 
+export interface WalletResult {
+  balance: number;
+}
+
 export interface AuthenticatedRequest extends Request {
   user?: User;
 }
