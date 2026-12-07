@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { AppError } from '../middlewares/errorHandler';
 import { store } from '../models/store';
 import { CallRecord, CallResult, User } from '../types';
+import { logger } from '../utils/logger';
 
 const toCallResult = (call: CallRecord): CallResult => ({
   callId: call.callId,
@@ -17,13 +18,13 @@ const toCallResult = (call: CallRecord): CallResult => ({
 
 /**
  * Computes elapsed seconds and bills ₹1 per started minute (0-60s = 1 min, 61s = 2 min).
- * Returns true if the call had to auto-end due to insufficient balance.
+ * Returns whether the call auto-ended, the started minute index, and the charge applied now.
  */
 const settleElapsedMinutes = (
   call: CallRecord,
   user: User,
   nowMs: number,
-): boolean => {
+): { autoEnded: boolean; startedMinutes: number; chargedNow: number } => {
   const elapsedSeconds = Math.max(
     0,
     Math.floor((nowMs - call.startedAtMs) / 1000),
@@ -31,6 +32,8 @@ const settleElapsedMinutes = (
   call.elapsedSeconds = elapsedSeconds;
 
   const startedMinutes = Math.max(1, Math.ceil(elapsedSeconds / 60));
+  let chargedNow = 0;
+
   if (startedMinutes > call.billedMinutes) {
     const minutesNeeded = startedMinutes - call.billedMinutes;
     const rate = call.listener.ratePerMinute;
@@ -40,22 +43,22 @@ const settleElapsedMinutes = (
     );
 
     if (affordableMinutes > 0) {
-      const charge = affordableMinutes * rate;
-      user.balance -= charge;
+      chargedNow = affordableMinutes * rate;
+      user.balance -= chargedNow;
       call.billedMinutes += affordableMinutes;
-      call.totalCharged += charge;
+      call.totalCharged += chargedNow;
     }
 
     if (affordableMinutes < minutesNeeded) {
       call.status = 'ended';
       call.endReason = 'zero_balance';
       call.balanceRemaining = user.balance;
-      return true;
+      return { autoEnded: true, startedMinutes, chargedNow };
     }
   }
 
   call.balanceRemaining = user.balance;
-  return false;
+  return { autoEnded: false, startedMinutes, chargedNow };
 };
 
 const getOwnedCall = (callerPhone: string, callId: string): { call: CallRecord; user: User } => {
@@ -126,6 +129,7 @@ export const startCall = (
     status: 'active',
     startedAt: new Date(nowMs).toISOString(),
     startedAtMs: nowMs,
+    heartbeatCount: 0,
     elapsedSeconds: 0,
     billedMinutes: 1,
     totalCharged: listener.ratePerMinute,
@@ -133,6 +137,9 @@ export const startCall = (
   };
 
   store.calls.set(call.callId, call);
+  logger.info(
+    `[CALL START] call=${call.callId} | listener=${call.listener.name} | billedMinutes=${call.billedMinutes} | totalBilled=₹${call.totalCharged} | balanceRemaining=₹${call.balanceRemaining}`,
+  );
   return toCallResult(call);
 };
 
@@ -150,7 +157,17 @@ export const heartbeatCall = (
     return toCallResult(call);
   }
 
-  settleElapsedMinutes(call, user, Date.now());
+  call.heartbeatCount += 1;
+  const { startedMinutes, chargedNow } = settleElapsedMinutes(
+    call,
+    user,
+    Date.now(),
+  );
+
+  logger.info(
+    `[HEARTBEAT #${call.heartbeatCount}] call=${call.callId} | elapsed=${call.elapsedSeconds}s | minute=${startedMinutes} | chargedNow=₹${chargedNow} | billedMinutes=${call.billedMinutes} | totalBilled=₹${call.totalCharged} | balanceRemaining=₹${call.balanceRemaining} | status=${call.status}${call.endReason ? ` (${call.endReason})` : ''}`,
+  );
+
   return toCallResult(call);
 };
 
@@ -164,11 +181,15 @@ export const endCall = (callerPhone: string, callId: string): CallResult => {
     return toCallResult(call);
   }
 
-  const autoEnded = settleElapsedMinutes(call, user, Date.now());
+  const { autoEnded } = settleElapsedMinutes(call, user, Date.now());
   if (!autoEnded) {
     call.status = 'ended';
     call.endReason = 'user_hangup';
   }
+
+  logger.info(
+    `[CALL END] call=${call.callId} | reason=${call.endReason} | elapsed=${call.elapsedSeconds}s | billedMinutes=${call.billedMinutes} | totalBilled=₹${call.totalCharged} | balanceRemaining=₹${call.balanceRemaining}`,
+  );
 
   return toCallResult(call);
 };

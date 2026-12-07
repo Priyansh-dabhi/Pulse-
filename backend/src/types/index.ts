@@ -58,6 +58,7 @@ export interface CallResult {
 export interface CallRecord extends CallResult {
   callerPhone: string;
   startedAtMs: number;
+  heartbeatCount: number;
 }
 
 export interface AuthenticatedRequest extends Request {
